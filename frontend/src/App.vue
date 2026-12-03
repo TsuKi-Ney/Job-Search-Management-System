@@ -438,7 +438,7 @@ function exportCsv() {
   );
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = "蓝途-求职记录.csv";
+  anchor.download = "BluePath-求职记录.csv";
   anchor.click();
   URL.revokeObjectURL(url);
   flash("求职记录已导出");
@@ -452,22 +452,14 @@ function navTo(id) {
 </script>
 
 <template>
-  <div v-if="!authReady" class="loading-state">正在打开蓝途工作台…</div>
+  <div v-if="!authReady" class="loading-state">正在打开 BluePath 工作台…</div>
   <AuthView v-else-if="!authUser" @authenticated="authenticated" />
   <div v-else class="app-shell">
     <aside class="sidebar" :class="{ 'sidebar-open': mobileMenu }">
       <div class="brand" @click="navTo('overview')">
-        <div class="brand-mark"><Target :size="23" :stroke-width="2.3" /></div>
-        <div><strong>蓝途</strong><small>CAREER SPACE</small></div>
+        <div class="brand-mark"><img src="/bluepath-logo.png" alt="" /></div>
+        <div><strong>BluePath</strong><small>CAREER SPACE</small></div>
       </div>
-      <button class="workspace-switch" @click="navTo('profile')">
-        <div class="workspace-avatar">{{ authUser.name.slice(0, 1) }}</div>
-        <div>
-          <strong>{{ authUser.name }}的空间</strong
-          ><small>查看个人求职情况</small>
-        </div>
-        <ChevronDown :size="16" />
-      </button>
       <div class="nav-caption">工作空间</div>
       <nav class="nav-list" aria-label="主导航">
         <button

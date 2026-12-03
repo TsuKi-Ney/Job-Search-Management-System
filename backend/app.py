@@ -1,4 +1,4 @@
-"""蓝途求职工作台 API。账号数据按用户隔离，模型密钥仅在服务端读取。"""
+"""BluePath 求职工作台 API。账号数据按用户隔离，模型密钥仅在服务端读取。"""
 
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def init_db() -> None:
             conn.execute(f"CREATE INDEX IF NOT EXISTS idx_{table}_user ON {table}(user_id)")
 
 
-app = FastAPI(title="蓝途求职工作台 API", version="0.1.0")
+app = FastAPI(title="BluePath 求职工作台 API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5174", "http://127.0.0.1:5174"],

@@ -1,6 +1,6 @@
-# 蓝途 · 求职管理工作台
+# BluePath · 求职管理工作台
 
-蓝途是面向个人求职流程的全栈工作台，将岗位收集、申请跟进、面试记录和复盘整理连接成连续的工作流。项目采用 Vue 3 与 FastAPI 构建，使用 SQLite 持久化数据，并支持通过 DeepSeek 生成结构化的面试复盘。
+BluePath 是面向个人求职流程的全栈工作台，将岗位收集、申请跟进、面试记录和复盘整理连接成连续的工作流。项目采用 Vue 3 与 FastAPI 构建，使用 SQLite 持久化数据，并支持通过 DeepSeek 生成结构化的面试复盘。
 
 > 当前版本支持本机多账号使用，岗位、面试与复盘按账号隔离。前后端默认仅监听本机地址；公开部署前仍需补充 HTTPS、请求限流、CSRF 防护和密码找回等生产环境能力。
 
@@ -52,6 +52,7 @@ flowchart LR
 ```text
 .
 ├── frontend/
+│   ├── public/bluepath-logo.png # 品牌 Logo 与浏览器图标
 │   ├── src/App.vue         # 页面、业务交互与状态管理
 │   ├── src/style.css       # 视觉系统与响应式样式
 │   └── vite.config.js      # 开发服务器与 API 代理

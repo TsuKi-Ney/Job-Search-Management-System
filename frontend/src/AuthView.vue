@@ -6,7 +6,6 @@ import {
   LockKeyhole,
   Mail,
   Sparkles,
-  Target,
   UserRound,
 } from "lucide-vue-next";
 
@@ -60,7 +59,8 @@ function switchMode() {
   <div class="auth-shell">
     <div class="auth-story">
       <div class="auth-brand">
-        <span><Target :size="24" /></span><strong>蓝途</strong>
+        <span><img src="/bluepath-logo.png" alt="" /></span
+        ><strong>BluePath</strong>
       </div>
       <div class="auth-story-main">
         <div class="auth-eyebrow">
@@ -82,7 +82,9 @@ function switchMode() {
     </div>
     <div class="auth-side">
       <div class="auth-card">
-        <div class="auth-card-mark"><Target :size="26" /></div>
+        <div class="auth-card-mark">
+          <img src="/bluepath-logo.png" alt="" />
+        </div>
         <div class="auth-kicker">WELCOME TO LANTOO</div>
         <h2>{{ mode === "login" ? "欢迎回来" : "创建你的求职空间" }}</h2>
         <p>
@@ -141,7 +143,6 @@ function switchMode() {
           </button>
         </div>
       </div>
-      <div class="auth-note">你的求职记录保存在本机服务中，并按账号隔离。</div>
     </div>
   </div>
 </template>
@@ -192,8 +193,12 @@ function switchMode() {
   height: 43px;
   display: grid;
   place-items: center;
-  background: #ffffff35;
-  border: 1px solid #ffffff55;
+  border-radius: 13px;
+}
+.auth-brand img {
+  width: 43px;
+  height: 43px;
+  display: block;
   border-radius: 13px;
 }
 .auth-story-main {
@@ -272,9 +277,13 @@ function switchMode() {
   display: grid;
   place-items: center;
   border-radius: 15px;
-  background: #e6f4ff;
-  color: #358fda;
   margin-bottom: 22px;
+}
+.auth-card-mark img {
+  width: 50px;
+  height: 50px;
+  display: block;
+  border-radius: 15px;
 }
 .auth-kicker {
   font-size: 11px;
@@ -365,12 +374,6 @@ function switchMode() {
   color: #2589d7;
   font-weight: 700;
   margin-left: 5px;
-}
-.auth-note {
-  color: #9aaec0;
-  font-size: 12px;
-  margin-top: 22px;
-  text-align: center;
 }
 @media (max-width: 850px) {
   .auth-shell {

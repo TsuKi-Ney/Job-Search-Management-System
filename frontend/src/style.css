@@ -56,12 +56,15 @@ a {
 .brand-mark {
   width: 39px;
   height: 39px;
-  border-radius: 13px;
-  background: linear-gradient(145deg, #239de9, #3b7ce7);
-  color: white;
   display: grid;
   place-items: center;
-  box-shadow: 0 7px 15px #258fe83c;
+  flex: none;
+}
+.brand-mark img {
+  display: block;
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
 }
 .brand strong {
   display: block;
@@ -78,49 +81,12 @@ a {
   letter-spacing: 1.9px;
   margin-top: 5px;
 }
-.workspace-switch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 9px;
-  border: 1px solid #e7eef6;
-  border-radius: 12px;
-  background: #fbfdff;
-  margin-bottom: 32px;
-}
-.workspace-avatar,
 .top-avatar {
   background: #dcecff;
   color: #387dc7;
   display: grid;
   place-items: center;
   font-weight: 700;
-}
-.workspace-avatar {
-  width: 33px;
-  height: 33px;
-  border-radius: 10px;
-}
-.workspace-switch div:nth-child(2) {
-  min-width: 0;
-  flex: 1;
-}
-.workspace-switch strong,
-.workspace-switch small {
-  display: block;
-  white-space: nowrap;
-}
-.workspace-switch strong {
-  font-size: 12px;
-  color: #213b58;
-}
-.workspace-switch small {
-  font-size: 10px;
-  color: #98aabd;
-  margin-top: 3px;
-}
-.workspace-switch svg {
-  color: #9aaec3;
 }
 .nav-caption {
   font-size: 11px;
@@ -1879,15 +1845,6 @@ a {
 }
 
 /* Account, agenda and notification surfaces */
-.workspace-switch {
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-}
-.workspace-switch:hover {
-  border-color: #b9daf4;
-  background: #f3faff;
-}
 .topbar-actions {
   position: relative;
 }
@@ -2113,7 +2070,6 @@ a {
 
 /* Readable task text across desktop and narrow layouts */
 .nav-item,
-.workspace-switch strong,
 .page-heading p,
 .primary-button,
 .outline-button,
