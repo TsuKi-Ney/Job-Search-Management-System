@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
+import DateField from "./DateField.vue";
 import {
   Activity,
   ArrowDownToLine,
@@ -542,8 +543,7 @@ function navTo(id) {
                   >
                     <span class="company-avatar">{{
                       initials(item.company)
-                    }}</span
-                    ><span class="recent-title"
+                    }}</span><span class="recent-title"
                       ><strong>{{ item.role }}</strong
                       ><small
                         >{{ item.company }} ·
@@ -582,8 +582,7 @@ function navTo(id) {
                     <div class="date-box">
                       <strong>{{
                         new Date(item.scheduled_at).getDate()
-                      }}</strong
-                      ><span
+                      }}</strong><span
                         >{{
                           new Date(item.scheduled_at).getMonth() + 1
                         }}月</span
@@ -690,11 +689,11 @@ function navTo(id) {
                     <div class="job-card-top">
                       <span class="company-avatar">{{
                         initials(item.company)
-                      }}</span
-                      ><MoreHorizontal :size="19" />
+                      }}</span><MoreHorizontal :size="19" />
                     </div>
-                    <strong>{{ item.role }}</strong
-                    ><span class="job-company">{{ item.company }}</span>
+                    <strong>{{ item.role }}</strong><span class="job-company">{{
+                      item.company
+                    }}</span>
                     <div class="job-meta">
                       <span v-if="item.location"
                         ><MapPin :size="14" /> {{ item.location }}</span
@@ -758,8 +757,7 @@ function navTo(id) {
                     item.scheduled_at
                       ? new Date(item.scheduled_at).getDate()
                       : "—"
-                  }}</strong
-                  ><span>{{
+                  }}</strong><span>{{
                     item.scheduled_at
                       ? `${new Date(item.scheduled_at).getMonth() + 1}月`
                       : "待定"
@@ -767,8 +765,9 @@ function navTo(id) {
                 </div>
                 <div class="interview-main">
                   <div class="interview-badges">
-                    <span class="soft-badge">{{ item.round }}</span
-                    ><span v-if="item.review" class="soft-badge reviewed"
+                    <span class="soft-badge">{{ item.round }}</span><span
+                      v-if="item.review"
+                      class="soft-badge reviewed"
                       ><Check :size="13" /> 已复盘</span
                     >
                   </div>
@@ -944,8 +943,7 @@ function navTo(id) {
                           .action_items"
                         :key="index"
                       >
-                        <span>{{ index + 1 }}</span
-                        >{{ line }}
+                        <span>{{ index + 1 }}</span>{{ line }}
                       </li>
                     </ul>
                   </div>
@@ -1015,16 +1013,12 @@ function navTo(id) {
                 </p>
                 <p v-else-if="!interviewCount">
                   已经有
-                  {{
-                    total
-                  }}
+                  {{ total }}
                   个机会。及时更新投递状态，收到面试邀请后记录问题与准备要点。
                 </p>
                 <p v-else>
                   你已经记录了
-                  {{
-                    interviewCount
-                  }}
+                  {{ interviewCount }}
                   场面试。每场结束后补上回答和复盘，下一次会更从容。
                 </p>
                 <button
@@ -1132,7 +1126,9 @@ function navTo(id) {
                 v-model="appForm.source"
                 placeholder="例如：官网 / 内推" /></label
             ><label
-              >投递日期<input v-model="appForm.applied_at" type="date" /></label
+              >投递日期<DateField
+                v-model="appForm.applied_at"
+                placeholder="选择投递日期" /></label
             ><label class="full"
               >岗位链接<input
                 v-model="appForm.job_url"
@@ -1143,9 +1139,9 @@ function navTo(id) {
                 v-model="appForm.next_action"
                 placeholder="例如：准备技术一面" /></label
             ><label
-              >行动日期<input
+              >行动日期<DateField
                 v-model="appForm.next_action_at"
-                type="date" /></label
+                placeholder="选择行动日期" /></label
             ><label class="full"
               >岗位要求<textarea
                 v-model="appForm.jd"
@@ -1225,9 +1221,10 @@ function navTo(id) {
                 maxlength="80"
                 placeholder="例如：技术一面" /></label
             ><label
-              >面试时间<input
+              >面试时间<DateField
                 v-model="interviewForm.scheduled_at"
-                type="datetime-local" /></label
+                mode="datetime"
+                placeholder="选择面试时间" /></label
             ><label
               >面试方式<input
                 v-model="interviewForm.mode"

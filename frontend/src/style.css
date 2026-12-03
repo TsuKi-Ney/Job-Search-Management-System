@@ -1592,8 +1592,18 @@ a {
   border-radius: 17px;
   width: min(680px, 100%);
   max-height: min(90vh, 850px);
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   box-shadow: 0 25px 80px #143f6240;
+}
+.modal form {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.modal-head {
+  flex: none;
 }
 .modal-head {
   display: flex;
