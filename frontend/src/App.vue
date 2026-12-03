@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import DateField from "./DateField.vue";
+import AuthView from "./AuthView.vue";
 import {
   Activity,
   ArrowDownToLine,
@@ -16,6 +17,7 @@ import {
   FileText,
   LayoutDashboard,
   Lightbulb,
+  LogOut,
   MapPin,
   Menu,
   MoreHorizontal,
@@ -25,6 +27,7 @@ import {
   Target,
   Trash2,
   TrendingUp,
+  UserRound,
   WandSparkles,
   X,
 } from "lucide-vue-next";
@@ -60,6 +63,9 @@ const generating = ref(false);
 const mobileMenu = ref(false);
 const appForm = ref(emptyApp());
 const interviewForm = ref(emptyInterview());
+const authReady = ref(false);
+const authUser = ref(null);
+const topPanel = ref("");
 
 function emptyApp() {
   return {
@@ -101,6 +107,7 @@ function flash(message) {
 async function api(url, options = {}) {
   const response = await fetch(url, {
     headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
     ...options,
   });
   if (!response.ok) {
@@ -133,10 +140,46 @@ async function reload() {
     loading.value = false;
   }
 }
-onMounted(reload);
+async function initAuth() {
+  try {
+    const response = await fetch("/api/auth/me", {
+      credentials: "same-origin",
+    });
+    if (response.ok) {
+      authUser.value = await response.json();
+      await reload();
+    }
+  } catch {
+    /* login view remains available */
+  } finally {
+    authReady.value = true;
+  }
+}
+function authenticated(user) {
+  authUser.value = user;
+  loading.value = true;
+  page.value = "overview";
+  reload();
+}
+async function logout() {
+  try {
+    await api("/api/auth/logout", { method: "POST" });
+  } catch {
+    /* clear client state even if the session has expired */
+  } finally {
+    authUser.value = null;
+    applications.value = [];
+    interviews.value = [];
+    selectedInterviewId.value = null;
+    topPanel.value = "";
+  }
+}
+onMounted(initAuth);
 
-const pageTitle = computed(
-  () => navigation.find((item) => item.id === page.value)?.label || "工作台",
+const pageTitle = computed(() =>
+  page.value === "profile"
+    ? "个人中心"
+    : navigation.find((item) => item.id === page.value)?.label || "工作台",
 );
 const greeting = computed(() => {
   const hour = new Date().getHours();
@@ -183,6 +226,38 @@ const progress = computed(() =>
       )
     : 0,
 );
+const todayDate = new Date();
+const todayKey = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, "0")}-${String(todayDate.getDate()).padStart(2, "0")}`;
+const todayInterviews = computed(() =>
+  interviews.value.filter((i) => i.scheduled_at?.startsWith(todayKey)),
+);
+const dueActions = computed(() =>
+  applications.value.filter(
+    (a) =>
+      a.next_action_at &&
+      a.next_action_at <= todayKey &&
+      !["已录用", "已结束"].includes(a.status),
+  ),
+);
+const notices = computed(() => [
+  ...upcoming.value.slice(0, 4).map((i) => ({
+    title: `${i.company} · ${i.round}`,
+    detail: `${dateLabel(i.scheduled_at)} ${timeLabel(i.scheduled_at)} 面试`,
+    page: "interviews",
+  })),
+  ...dueActions.value.slice(0, 4).map((a) => ({
+    title: a.company,
+    detail: `${a.next_action || "待跟进"} · ${dateLabel(a.next_action_at)}`,
+    page: "applications",
+  })),
+]);
+function toggleTop(name) {
+  topPanel.value = topPanel.value === name ? "" : name;
+}
+function goFromPanel(id) {
+  topPanel.value = "";
+  navTo(id);
+}
 
 function dateLabel(value) {
   if (!value) return "未安排";
@@ -372,21 +447,27 @@ function navTo(id) {
   page.value = id;
   mobileMenu.value = false;
   search.value = "";
+  topPanel.value = "";
 }
 </script>
 
 <template>
-  <div class="app-shell">
+  <div v-if="!authReady" class="loading-state">正在打开蓝途工作台…</div>
+  <AuthView v-else-if="!authUser" @authenticated="authenticated" />
+  <div v-else class="app-shell">
     <aside class="sidebar" :class="{ 'sidebar-open': mobileMenu }">
       <div class="brand" @click="navTo('overview')">
         <div class="brand-mark"><Target :size="23" :stroke-width="2.3" /></div>
         <div><strong>蓝途</strong><small>CAREER SPACE</small></div>
       </div>
-      <div class="workspace-switch">
-        <div class="workspace-avatar">我</div>
-        <div><strong>我的求职空间</strong><small>把机会握在手里</small></div>
+      <button class="workspace-switch" @click="navTo('profile')">
+        <div class="workspace-avatar">{{ authUser.name.slice(0, 1) }}</div>
+        <div>
+          <strong>{{ authUser.name }}的空间</strong
+          ><small>查看个人求职情况</small>
+        </div>
         <ChevronDown :size="16" />
-      </div>
+      </button>
       <div class="nav-caption">工作空间</div>
       <nav class="nav-list" aria-label="主导航">
         <button
@@ -432,7 +513,11 @@ function navTo(id) {
           }}</strong>
         </div>
         <div class="topbar-actions">
-          <div class="today-label">
+          <button
+            class="today-label top-action"
+            @click="toggleTop('date')"
+            :aria-expanded="topPanel === 'date'"
+          >
             <CalendarDays :size="16" />{{
               new Intl.DateTimeFormat("zh-CN", {
                 year: "numeric",
@@ -440,21 +525,99 @@ function navTo(id) {
                 day: "numeric",
               }).format(new Date())
             }}
-          </div>
+          </button>
           <button
             class="icon-button notification"
-            @click="
-              flash(
-                upcoming.length
-                  ? `你有 ${upcoming.length} 场即将到来的面试`
-                  : '暂无即将到来的面试',
-              )
-            "
+            @click="toggleTop('notices')"
             aria-label="查看提醒"
           >
-            <Bell :size="19" /><i v-if="upcoming.length"></i>
+            <Bell :size="19" /><i v-if="notices.length"></i>
           </button>
-          <div class="top-avatar">我</div>
+          <button
+            class="top-avatar top-action"
+            @click="toggleTop('account')"
+            aria-label="个人菜单"
+            :aria-expanded="topPanel === 'account'"
+          >
+            {{ authUser.name.slice(0, 1) }}
+          </button>
+          <div v-if="topPanel" class="top-popover">
+            <template v-if="topPanel === 'date'"
+              ><strong>今日日程</strong>
+              <p class="popover-sub">
+                {{
+                  new Intl.DateTimeFormat("zh-CN", {
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  }).format(new Date())
+                }}
+              </p>
+              <div
+                v-if="todayInterviews.length || dueActions.length"
+                class="popover-list"
+              >
+                <button
+                  v-for="item in todayInterviews"
+                  :key="`i-${item.id}`"
+                  @click="goFromPanel('interviews')"
+                >
+                  <CalendarDays :size="17" /><span
+                    >{{ item.company }} · {{ item.round
+                    }}<small
+                      >{{ timeLabel(item.scheduled_at) }} 面试</small
+                    ></span
+                  ></button
+                ><button
+                  v-for="item in dueActions"
+                  :key="`a-${item.id}`"
+                  @click="goFromPanel('applications')"
+                >
+                  <Target :size="17" /><span
+                    >{{ item.company
+                    }}<small>{{ item.next_action || "待跟进" }}</small></span
+                  >
+                </button>
+              </div>
+              <p v-else class="popover-empty">今天暂无面试或待跟进事项</p>
+              <button class="popover-link" @click="goFromPanel('interviews')">
+                查看面试日程
+              </button></template
+            >
+            <template v-else-if="topPanel === 'notices'"
+              ><strong>待办提醒</strong>
+              <p class="popover-sub">近期面试与到期行动</p>
+              <div v-if="notices.length" class="popover-list">
+                <button
+                  v-for="(item, index) in notices"
+                  :key="index"
+                  @click="goFromPanel(item.page)"
+                >
+                  <Bell :size="16" /><span
+                    >{{ item.title }}<small>{{ item.detail }}</small></span
+                  >
+                </button>
+              </div>
+              <p v-else class="popover-empty">暂无待办提醒</p></template
+            >
+            <template v-else
+              ><div class="account-card">
+                <span class="account-avatar">{{
+                  authUser.name.slice(0, 1)
+                }}</span>
+                <div>
+                  <strong>{{ authUser.name }}</strong><small>{{
+                    authUser.email
+                  }}</small>
+                </div>
+              </div>
+              <button class="account-link" @click="goFromPanel('profile')">
+                <UserRound :size="17" /> 个人中心</button
+              ><button class="account-link" @click="logout">
+                <LogOut :size="17" /> 退出登录
+              </button></template
+            >
+          </div>
         </div>
       </header>
 
@@ -1063,6 +1226,74 @@ function navTo(id) {
               <FileText :size="18" /><span
                 >数据保存在本机 SQLite 数据库中。可随时导出 CSV 留存。</span
               >
+            </div>
+          </section>
+          <section v-else-if="page === 'profile'" class="page-section">
+            <div class="page-heading">
+              <div>
+                <div class="eyebrow">MY CAREER SPACE</div>
+                <h1>个人中心</h1>
+                <p>查看账号信息和自己的求职进展。</p>
+              </div>
+            </div>
+            <div class="profile-hero">
+              <div class="profile-avatar">{{ authUser.name.slice(0, 1) }}</div>
+              <div>
+                <h2>{{ authUser.name }}</h2>
+                <p>{{ authUser.email }}</p>
+                <small>加入于 {{ dateLabel(authUser.created_at) }}</small>
+              </div>
+              <button class="outline-button" @click="logout">
+                <LogOut :size="17" /> 退出登录
+              </button>
+            </div>
+            <div class="stats-grid profile-stats">
+              <div class="stat-card">
+                <span>目标岗位</span><strong>{{ total }}</strong
+                ><small>已记录的机会</small>
+              </div>
+              <div class="stat-card">
+                <span>进行中</span><strong>{{ activeCount }}</strong
+                ><small>投递与面试阶段</small>
+              </div>
+              <div class="stat-card">
+                <span>面试记录</span><strong>{{ interviewCount }}</strong
+                ><small>可持续复盘</small>
+              </div>
+              <div class="stat-card">
+                <span>录用结果</span><strong>{{ offerCount }}</strong
+                ><small>已取得的进展</small>
+              </div>
+            </div>
+            <div class="profile-grid">
+              <div class="panel profile-panel">
+                <h3>我的申请进度</h3>
+                <p>当前共有 {{ total }} 个岗位，推进率 {{ progress }}%。</p>
+                <div class="progress-track">
+                  <span :style="{ width: `${progress}%` }"></span>
+                </div>
+                <button class="text-link" @click="navTo('applications')">
+                  管理申请看板 <ChevronRight :size="16" />
+                </button>
+              </div>
+              <div class="panel profile-panel">
+                <h3>下一步</h3>
+                <p v-if="upcoming.length">
+                  {{ upcoming[0].company }} · {{ upcoming[0].round }}，{{
+                    dateLabel(upcoming[0].scheduled_at)
+                  }}
+                  {{ timeLabel(upcoming[0].scheduled_at) }}。
+                </p>
+                <p v-else-if="dueActions.length">
+                  {{ dueActions[0].company }}：{{
+                    dueActions[0].next_action || "待跟进"
+                  }}。
+                </p>
+                <p v-else>暂无待处理事项，可以继续发现新的机会。</p>
+                <button class="text-link" @click="navTo('interviews')">
+                  查看面试日程 <ChevronRight :size="16" />
+                </button>
+              </div>
             </div>
           </section>
         </template>

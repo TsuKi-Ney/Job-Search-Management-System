@@ -1,18 +1,21 @@
-"""蓝途求职工作台 API。单用户本地版，密钥仅在服务端读取。"""
+"""蓝途求职工作台 API。账号数据按用户隔离，模型密钥仅在服务端读取。"""
 
 from __future__ import annotations
 
 import json
 import os
 import sqlite3
+import hashlib
+import hmac
+import secrets
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -82,14 +85,32 @@ def init_db() -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(status);
         CREATE INDEX IF NOT EXISTS idx_interviews_scheduled ON interviews(scheduled_at);
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+            token_hash TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            expires_at TEXT NOT NULL
+        );
         """)
+        # Existing local records remain unassigned rather than being exposed to a new account.
+        for table in ("applications", "interviews"):
+            columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+            if "user_id" not in columns:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER")
+            conn.execute(f"CREATE INDEX IF NOT EXISTS idx_{table}_user ON {table}(user_id)")
 
 
 app = FastAPI(title="蓝途求职工作台 API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5174", "http://127.0.0.1:5174"],
-    allow_credentials=False,
+    allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
@@ -156,6 +177,105 @@ class ReviewRequest(BaseModel):
     interview_id: int
 
 
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+
+def password_hash(password: str, salt: bytes | None = None) -> str:
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000)
+    return f"{salt.hex()}:{digest.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        salt_hex, digest_hex = stored.split(":", 1)
+        actual = password_hash(password, bytes.fromhex(salt_hex)).split(":", 1)[1]
+        return hmac.compare_digest(actual, digest_hex)
+    except (ValueError, TypeError):
+        return False
+
+
+def public_user(row: sqlite3.Row) -> dict[str, Any]:
+    return {"id": row["id"], "email": row["email"], "name": row["name"], "created_at": row["created_at"]}
+
+
+def set_session(response: Response, user_id: int) -> None:
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    expiry = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat(timespec="seconds")
+    with db() as conn:
+        conn.execute("INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?, ?, ?)", (token_hash, user_id, expiry))
+    response.set_cookie("career_session", token, httponly=True, samesite="lax", max_age=14 * 86400, path="/")
+
+
+def current_user(career_session: str | None = Cookie(default=None)) -> dict[str, Any]:
+    if not career_session:
+        raise HTTPException(401, "请先登录")
+    token_hash = hashlib.sha256(career_session.encode()).hexdigest()
+    with db() as conn:
+        row = conn.execute("""SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+                              WHERE s.token_hash = ? AND s.expires_at > ?""", (token_hash, now())).fetchone()
+    if row is None:
+        raise HTTPException(401, "登录已过期，请重新登录")
+    return public_user(row)
+
+
+@app.post("/api/auth/register", status_code=201)
+def register(payload: RegisterIn, response: Response):
+    email = payload.email.strip().lower()
+    if "@" not in email or email.startswith("@") or email.endswith("@"):
+        raise HTTPException(422, "请输入有效邮箱")
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(422, "请输入昵称")
+    with db() as conn:
+        first_user = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+        try:
+            cursor = conn.execute("INSERT INTO users(email, name, password_hash, created_at) VALUES (?, ?, ?, ?)",
+                                  (email, name, password_hash(payload.password), now()))
+        except sqlite3.IntegrityError as exc:
+            raise HTTPException(409, "该邮箱已注册") from exc
+        if first_user:
+            # One-time upgrade from the previous local version: keep existing records.
+            conn.execute("UPDATE applications SET user_id = ? WHERE user_id IS NULL", (cursor.lastrowid,))
+            conn.execute("UPDATE interviews SET user_id = ? WHERE user_id IS NULL", (cursor.lastrowid,))
+        user = public_user(conn.execute("SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)).fetchone())
+    set_session(response, user["id"])
+    return user
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginIn, response: Response):
+    with db() as conn:
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (payload.email.strip().lower(),)).fetchone()
+    if row is None or not verify_password(payload.password, row["password_hash"]):
+        raise HTTPException(401, "邮箱或密码不正确")
+    user = public_user(row)
+    set_session(response, user["id"])
+    return user
+
+
+@app.get("/api/auth/me")
+def me(user: dict = Depends(current_user)):
+    return user
+
+
+@app.post("/api/auth/logout", status_code=204)
+def logout(response: Response, career_session: str | None = Cookie(default=None)):
+    if career_session:
+        with db() as conn:
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (hashlib.sha256(career_session.encode()).hexdigest(),))
+    response.delete_cookie("career_session", path="/")
+
+
 def row_dict(row: sqlite3.Row) -> dict[str, Any]:
     item = dict(row)
     if "review_json" in item:
@@ -163,10 +283,10 @@ def row_dict(row: sqlite3.Row) -> dict[str, Any]:
     return item
 
 
-def require_row(conn: sqlite3.Connection, table: str, item_id: int) -> sqlite3.Row:
+def require_row(conn: sqlite3.Connection, table: str, item_id: int, user_id: int) -> sqlite3.Row:
     if table not in ("applications", "interviews"):
         raise ValueError("Invalid table")
-    row = conn.execute(f"SELECT * FROM {table} WHERE id = ?", (item_id,)).fetchone()
+    row = conn.execute(f"SELECT * FROM {table} WHERE id = ? AND user_id = ?", (item_id, user_id)).fetchone()
     if row is None:
         raise HTTPException(404, "记录不存在")
     return row
@@ -178,25 +298,25 @@ def health():
 
 
 @app.get("/api/applications")
-def list_applications():
+def list_applications(user: dict = Depends(current_user)):
     with db() as conn:
-        return [row_dict(r) for r in conn.execute("SELECT * FROM applications ORDER BY updated_at DESC, id DESC")]
+        return [row_dict(r) for r in conn.execute("SELECT * FROM applications WHERE user_id = ? ORDER BY updated_at DESC, id DESC", (user["id"],))]
 
 
 @app.post("/api/applications", status_code=201)
-def create_application(payload: ApplicationIn):
+def create_application(payload: ApplicationIn, user: dict = Depends(current_user)):
     data = payload.model_dump()
     stamp = now()
-    data.update(created_at=stamp, updated_at=stamp)
+    data.update(user_id=user["id"], created_at=stamp, updated_at=stamp)
     columns = ", ".join(data)
     placeholders = ", ".join("?" for _ in data)
     with db() as conn:
         cursor = conn.execute(f"INSERT INTO applications ({columns}) VALUES ({placeholders})", tuple(data.values()))
-        return row_dict(require_row(conn, "applications", cursor.lastrowid))
+        return row_dict(require_row(conn, "applications", cursor.lastrowid, user["id"]))
 
 
 @app.patch("/api/applications/{item_id}")
-def update_application(item_id: int, payload: ApplicationPatch):
+def update_application(item_id: int, payload: ApplicationPatch, user: dict = Depends(current_user)):
     data = payload.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(400, "没有需要更新的字段")
@@ -204,43 +324,44 @@ def update_application(item_id: int, payload: ApplicationPatch):
         raise HTTPException(422, "字段不能为 null")
     data["updated_at"] = now()
     with db() as conn:
-        require_row(conn, "applications", item_id)
+        require_row(conn, "applications", item_id, user["id"])
         assignments = ", ".join(f"{key} = ?" for key in data)
         conn.execute(f"UPDATE applications SET {assignments} WHERE id = ?", (*data.values(), item_id))
-        return row_dict(require_row(conn, "applications", item_id))
+        return row_dict(require_row(conn, "applications", item_id, user["id"]))
 
 
 @app.delete("/api/applications/{item_id}", status_code=204)
-def delete_application(item_id: int):
+def delete_application(item_id: int, user: dict = Depends(current_user)):
     with db() as conn:
-        require_row(conn, "applications", item_id)
+        require_row(conn, "applications", item_id, user["id"])
         conn.execute("DELETE FROM applications WHERE id = ?", (item_id,))
 
 
 @app.get("/api/interviews")
-def list_interviews():
+def list_interviews(user: dict = Depends(current_user)):
     with db() as conn:
         query = """SELECT i.*, a.company, a.role FROM interviews i
                    JOIN applications a ON a.id = i.application_id
+                   WHERE i.user_id = ? AND a.user_id = ?
                    ORDER BY i.scheduled_at DESC, i.id DESC"""
-        return [row_dict(r) for r in conn.execute(query)]
+        return [row_dict(r) for r in conn.execute(query, (user["id"], user["id"]))]
 
 
 @app.post("/api/interviews", status_code=201)
-def create_interview(payload: InterviewIn):
+def create_interview(payload: InterviewIn, user: dict = Depends(current_user)):
     data = payload.model_dump()
     stamp = now()
-    data.update(review_json="", created_at=stamp, updated_at=stamp)
+    data.update(user_id=user["id"], review_json="", created_at=stamp, updated_at=stamp)
     with db() as conn:
-        require_row(conn, "applications", data["application_id"])
+        require_row(conn, "applications", data["application_id"], user["id"])
         columns = ", ".join(data)
         placeholders = ", ".join("?" for _ in data)
         cursor = conn.execute(f"INSERT INTO interviews ({columns}) VALUES ({placeholders})", tuple(data.values()))
-        return row_dict(require_row(conn, "interviews", cursor.lastrowid))
+        return row_dict(require_row(conn, "interviews", cursor.lastrowid, user["id"]))
 
 
 @app.patch("/api/interviews/{item_id}")
-def update_interview(item_id: int, payload: InterviewPatch):
+def update_interview(item_id: int, payload: InterviewPatch, user: dict = Depends(current_user)):
     data = payload.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(400, "没有需要更新的字段")
@@ -248,18 +369,18 @@ def update_interview(item_id: int, payload: InterviewPatch):
         raise HTTPException(422, "面试轮次不能为空")
     data["updated_at"] = now()
     with db() as conn:
-        require_row(conn, "interviews", item_id)
+        require_row(conn, "interviews", item_id, user["id"])
         if "application_id" in data:
-            require_row(conn, "applications", data["application_id"])
+            require_row(conn, "applications", data["application_id"], user["id"])
         assignments = ", ".join(f"{key} = ?" for key in data)
         conn.execute(f"UPDATE interviews SET {assignments} WHERE id = ?", (*data.values(), item_id))
-        return row_dict(require_row(conn, "interviews", item_id))
+        return row_dict(require_row(conn, "interviews", item_id, user["id"]))
 
 
 @app.delete("/api/interviews/{item_id}", status_code=204)
-def delete_interview(item_id: int):
+def delete_interview(item_id: int, user: dict = Depends(current_user)):
     with db() as conn:
-        require_row(conn, "interviews", item_id)
+        require_row(conn, "interviews", item_id, user["id"])
         conn.execute("DELETE FROM interviews WHERE id = ?", (item_id,))
 
 
@@ -314,16 +435,16 @@ async def ai_review(interview: dict[str, Any]) -> dict[str, Any]:
 
 
 @app.post("/api/ai/review")
-async def generate_review(payload: ReviewRequest):
+async def generate_review(payload: ReviewRequest, user: dict = Depends(current_user)):
     with db() as conn:
         query = """SELECT i.*, a.company, a.role FROM interviews i
-                   JOIN applications a ON a.id = i.application_id WHERE i.id = ?"""
-        row = conn.execute(query, (payload.interview_id,)).fetchone()
+                   JOIN applications a ON a.id = i.application_id WHERE i.id = ? AND i.user_id = ? AND a.user_id = ?"""
+        row = conn.execute(query, (payload.interview_id, user["id"], user["id"])).fetchone()
         if row is None:
             raise HTTPException(404, "面试记录不存在")
         interview = dict(row)
     review = await ai_review(interview)
     with db() as conn:
-        conn.execute("UPDATE interviews SET review_json = ?, updated_at = ? WHERE id = ?",
-                     (json.dumps(review, ensure_ascii=False), now(), payload.interview_id))
+        conn.execute("UPDATE interviews SET review_json = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                     (json.dumps(review, ensure_ascii=False), now(), payload.interview_id, user["id"]))
     return review

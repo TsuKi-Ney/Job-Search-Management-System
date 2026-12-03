@@ -24,6 +24,10 @@ flowchart LR
 
 提供全局概览：岗位总数、进行中的申请、面试记录数和录用数。最近申请与近期面试集中展示，降低用户反复切换页面的成本。
 
+### 账号与个人中心
+
+用户通过邮箱和密码注册、登录。服务端保存密码哈希和会话令牌哈希，浏览器通过 HttpOnly Cookie 维持登录状态。所有岗位、面试和复盘操作按当前账号限定范围。个人中心聚合账号资料、求职指标和下一步事项；顶部日期、提醒及头像入口分别提供今日日程、待办信息和账号操作。
+
 ### 申请看板与岗位档案
 
 看板以五个阶段表达申请生命周期。拖动卡片会调用岗位更新 API，后端持久化新状态。岗位档案保留来源、链接、岗位要求和下一步行动等上下文，便于后续准备和跟进。
@@ -46,9 +50,24 @@ flowchart LR
 
 ```mermaid
 erDiagram
+    USERS ||--o{ SESSIONS : owns
+    USERS ||--o{ APPLICATIONS : owns
+    USERS ||--o{ INTERVIEWS : owns
     APPLICATIONS ||--o{ INTERVIEWS : contains
+    USERS {
+        int id PK
+        string email
+        string name
+        string password_hash
+    }
+    SESSIONS {
+        string token_hash PK
+        int user_id FK
+        string expires_at
+    }
     APPLICATIONS {
         int id PK
+        int user_id FK
         string company
         string role
         string status
@@ -58,6 +77,7 @@ erDiagram
     }
     INTERVIEWS {
         int id PK
+        int user_id FK
         int application_id FK
         string round
         string scheduled_at
@@ -76,4 +96,4 @@ erDiagram
 
 ## 当前边界
 
-当前是单用户本地应用，不包含登录、多人协作、云同步或自动提醒。AI 复盘依赖用户主动填写的材料，其质量取决于记录完整度；没有模型密钥时使用本地整理预览。
+当前支持本机多账号与账号级数据隔离，不包含多人协作、云同步或站外通知。AI 复盘依赖用户主动填写的材料，其质量取决于记录完整度；没有模型密钥时使用本地整理预览。公开部署前仍需要 HTTPS、请求限流、CSRF 防护、邮箱验证和密码找回等能力。
