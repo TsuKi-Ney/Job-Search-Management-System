@@ -1222,163 +1222,145 @@ function navTo(id) {
             </div>
           </section>
           <section v-else-if="page === 'profile'" class="page-section">
-            <div class="profile-sheet">
-              <header class="profile-sheet-head">
-                <div>
-                  <span class="section-index">账号与进展</span>
-                  <h1>个人中心</h1>
-                </div>
-                <button class="profile-signout" @click="logout">
-                  <LogOut :size="17" /> 退出登录
-                </button>
-              </header>
-
-              <div class="profile-account">
-                <div class="profile-account-avatar">
-                  {{ authUser.name.slice(0, 1) }}
-                </div>
-                <div class="profile-account-info">
-                  <strong>{{ authUser.name }}</strong>
-                  <span>{{ authUser.email }}</span>
-                </div>
-                <span class="profile-account-date"
-                  >加入于 {{ dateLabel(authUser.created_at) }}</span
-                >
-              </div>
-
-              <div class="profile-numbers" aria-label="求职概况">
-                <div>
-                  <strong>{{ total }}</strong
-                  ><span>记录的机会</span>
-                </div>
-                <div>
-                  <strong>{{ activeCount }}</strong
-                  ><span>正在推进</span>
-                </div>
-                <div>
-                  <strong>{{ interviewCount }}</strong
-                  ><span>面试记录</span>
-                </div>
-                <div>
-                  <strong>{{ offerCount }}</strong
-                  ><span>录用结果</span>
-                </div>
-              </div>
-
-              <section class="profile-stage">
-                <div class="profile-section-title">
+            <div class="profile-layout">
+              <div class="profile-main">
+                <div class="profile-intro">
                   <div>
-                    <span class="section-index">申请进度</span>
-                    <h2>各阶段分布</h2>
+                    <span class="section-index">我的工作空间</span>
+                    <h1>个人中心</h1>
+                    <p>账号资料与求职进度</p>
                   </div>
-                  <button class="section-action" @click="navTo('applications')">
-                    管理岗位 <ChevronRight :size="16" />
+                  <button class="profile-logout" @click="logout">
+                    <LogOut :size="17" /> 退出当前账号
                   </button>
                 </div>
-                <div class="profile-stage-summary">
-                  <span>已推进岗位占比</span>
-                  <strong>{{ progress }}%</strong>
-                </div>
-                <div class="profile-stage-bar">
-                  <span :style="{ width: progress + '%' }"></span>
-                </div>
-                <div class="profile-stage-counts">
-                  <div v-for="status in statusOrder" :key="status">
-                    <span>{{ status }}</span>
-                    <strong>{{
-                      applications.filter((a) => a.status === status).length
-                    }}</strong>
+                <section class="profile-identity">
+                  <div class="identity-avatar">
+                    {{ authUser.name.slice(0, 1) }}
                   </div>
-                </div>
-              </section>
-
-              <div class="profile-bottom">
-                <section class="profile-activity">
-                  <div class="profile-section-title">
+                  <div class="identity-copy">
+                    <span>我的账号</span>
+                    <h2>{{ authUser.name }}</h2>
+                    <p>{{ authUser.email }}</p>
+                  </div>
+                  <span class="identity-joined"
+                    >加入于 {{ dateLabel(authUser.created_at) }}</span
+                  >
+                </section>
+                <section class="profile-progress">
+                  <div class="work-section-head">
                     <div>
-                      <span class="section-index">最近记录</span>
-                      <h2>关注中的机会</h2>
+                      <span class="section-index">求职进度</span>
+                      <h2>申请阶段</h2>
                     </div>
                     <button
                       class="section-action"
                       @click="navTo('applications')"
                     >
-                      查看全部 <ChevronRight :size="16" />
+                      管理岗位 <ChevronRight :size="16" />
                     </button>
                   </div>
-                  <div v-if="recentApps.length" class="work-list">
-                    <button
-                      v-for="item in recentApps.slice(0, 3)"
-                      :key="item.id"
-                      class="work-row"
-                      @click="openApp(item)"
+                  <div class="pipeline-summary">
+                    <strong>{{ progress }}<small>%</small></strong
+                    ><span
+                      >岗位已进入投递或后续阶段<br />共记录
+                      {{ total }} 个机会</span
                     >
-                      <span class="work-monogram">{{
-                        initials(item.company)
-                      }}</span>
-                      <span class="work-row-main"
-                        ><strong>{{ item.role }}</strong
-                        ><small>{{ item.company }}</small></span
-                      >
-                      <span
-                        class="status-pill"
-                        :class="statusTone[item.status]"
-                        >{{ item.status }}</span
-                      >
-                      <ChevronRight :size="17" class="work-chevron" />
-                    </button>
                   </div>
-                  <p v-else class="profile-blank">尚未添加岗位记录。</p>
-                </section>
-                <aside class="profile-next">
-                  <div class="profile-section-title">
-                    <div>
-                      <span class="section-index">近期安排</span>
-                      <h2>接下来</h2>
+                  <div class="pipeline-track">
+                    <span :style="{ width: `${progress}%` }"></span>
+                  </div>
+                  <div class="pipeline-steps">
+                    <div
+                      v-for="status in statusOrder.slice(0, 4)"
+                      :key="status"
+                    >
+                      <strong>{{
+                        applications.filter((a) => a.status === status).length
+                      }}</strong><span>{{ status }}</span>
                     </div>
                   </div>
-                  <div v-if="upcoming.length" class="profile-next-detail">
-                    <span class="profile-next-date"
-                      >{{ dateLabel(upcoming[0].scheduled_at) }} ·
-                      {{ timeLabel(upcoming[0].scheduled_at) }}</span
-                    >
+                </section>
+              </div>
+              <aside class="profile-side">
+                <section class="profile-side-block">
+                  <span class="section-index">统计</span>
+                  <h2>求职概况</h2>
+                  <div class="side-metric">
+                    <span>进行中</span><strong>{{ activeCount }}</strong>
+                  </div>
+                  <div class="side-metric">
+                    <span>面试记录</span><strong>{{ interviewCount }}</strong>
+                  </div>
+                  <div class="side-metric">
+                    <span>录用结果</span><strong>{{ offerCount }}</strong>
+                  </div>
+                </section>
+                <section class="profile-side-block">
+                  <span class="section-index">待办</span>
+                  <h2>接下来</h2>
+                  <div v-if="upcoming.length" class="side-next">
                     <strong
                       >{{ upcoming[0].company }} ·
                       {{ upcoming[0].round }}</strong
                     >
-                    <span>{{ upcoming[0].mode || "方式待定" }}</span>
+                    <p>
+                      {{ dateLabel(upcoming[0].scheduled_at) }}
+                      {{ timeLabel(upcoming[0].scheduled_at) }}
+                    </p>
                     <button class="section-action" @click="navTo('interviews')">
-                      查看面试日程 <ChevronRight :size="16" />
+                      查看面试 <ChevronRight :size="16" />
                     </button>
                   </div>
-                  <div
-                    v-else-if="dueActions.length"
-                    class="profile-next-detail"
-                  >
-                    <span class="profile-next-date"
-                      >{{ dateLabel(dueActions[0].next_action_at) }} ·
-                      待跟进</span
-                    >
+                  <div v-else-if="dueActions.length" class="side-next">
                     <strong>{{ dueActions[0].company }}</strong>
-                    <span>{{
-                      dueActions[0].next_action || "查看岗位详情"
-                    }}</span>
+                    <p>{{ dueActions[0].next_action || "待跟进" }}</p>
                     <button
                       class="section-action"
                       @click="navTo('applications')"
                     >
-                      查看申请看板 <ChevronRight :size="16" />
+                      查看岗位 <ChevronRight :size="16" />
                     </button>
                   </div>
-                  <div v-else class="profile-next-detail">
-                    <span>目前没有待处理事项。</span>
+                  <div v-else class="side-next">
+                    <p>目前没有待处理事项。</p>
                     <button class="section-action" @click="navTo('interviews')">
-                      查看面试日程 <ChevronRight :size="16" />
+                      查看日程 <ChevronRight :size="16" />
                     </button>
                   </div>
-                </aside>
-              </div>
+                </section>
+              </aside>
             </div>
+            <section class="profile-recent profile-recent-wide">
+              <div class="work-section-head">
+                <div>
+                  <span class="section-index">最近记录</span>
+                  <h2>关注中的机会</h2>
+                </div>
+                <button class="section-action" @click="navTo('applications')">
+                  查看全部 <ChevronRight :size="16" />
+                </button>
+              </div>
+              <div v-if="recentApps.length" class="work-list">
+                <button
+                  v-for="item in recentApps.slice(0, 3)"
+                  :key="item.id"
+                  class="work-row"
+                  @click="openApp(item)"
+                >
+                  <span class="work-monogram">{{
+                    initials(item.company)
+                  }}</span><span class="work-row-main"
+                    ><strong>{{ item.role }}</strong
+                    ><small>{{ item.company }}</small></span
+                  ><span class="status-pill" :class="statusTone[item.status]">{{
+                    item.status
+                  }}</span
+                  ><ChevronRight :size="17" class="work-chevron" />
+                </button>
+              </div>
+              <p v-else class="profile-empty">尚未添加岗位记录。</p>
+            </section>
           </section>
         </template>
       </main>
