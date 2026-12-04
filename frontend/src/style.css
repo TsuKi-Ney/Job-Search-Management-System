@@ -2479,17 +2479,21 @@ a {
   cursor: pointer;
 }
 
-/* Profile: one clear identity area, stage breakdown, then recent activity. */
-.profile-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 26px;
-  align-items: start;
+/* Profile: identity spans the page, followed by three aligned overview cards. */
+.profile-page {
   max-width: 1280px;
   margin: 0 auto;
 }
-.profile-main {
+.profile-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+  margin-bottom: 20px;
+}
+.profile-overview-grid > section {
   min-width: 0;
+  margin-bottom: 0;
 }
 .profile-intro {
   display: flex;
@@ -2629,12 +2633,25 @@ a {
   color: #7e98ad;
   font-size: 13px;
 }
-.profile-side {
-  padding-top: 53px;
-}
 .profile-side-block {
   padding: 23px 24px;
-  margin-bottom: 16px;
+}
+.profile-stats-card,
+.profile-next-card {
+  display: flex;
+  flex-direction: column;
+}
+.profile-stats-card .side-metric {
+  flex: 1;
+}
+.profile-next-card .side-next {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.profile-next-card .section-action {
+  margin-top: auto;
 }
 .profile-side-block h2 {
   margin-bottom: 17px;
@@ -2687,8 +2704,7 @@ a {
   border-color: #cbdfee;
 }
 .profile-recent-wide {
-  max-width: 1280px;
-  margin: 4px auto 0;
+  margin: 0;
 }
 .profile-recent-wide .work-list {
   display: grid;
@@ -2713,19 +2729,17 @@ a {
     grid-template-columns: 1fr 1fr;
   }
 }
+@media (max-width: 1100px) {
+  .profile-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .profile-progress {
+    grid-column: 1 / -1;
+  }
+}
 @media (max-width: 850px) {
-  .overview-columns,
-  .profile-layout {
+  .overview-columns {
     grid-template-columns: 1fr;
-  }
-  .profile-side {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    padding-top: 0;
-  }
-  .profile-side-block {
-    margin-bottom: 0;
   }
   .profile-logout {
     align-self: flex-start;
@@ -2785,8 +2799,11 @@ a {
   .profile-recent {
     padding: 21px 18px;
   }
-  .profile-side {
+  .profile-overview-grid {
     grid-template-columns: 1fr;
+  }
+  .profile-progress {
+    grid-column: auto;
   }
   .profile-logout {
     padding: 11px 12px;

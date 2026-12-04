@@ -1224,31 +1224,31 @@ function navTo(id) {
             </div>
           </section>
           <section v-else-if="page === 'profile'" class="page-section">
-            <div class="profile-layout">
-              <div class="profile-main">
-                <div class="profile-intro">
-                  <div>
-                    <span class="section-index">我的工作空间</span>
-                    <h1>个人中心</h1>
-                    <p>账号资料与求职进度</p>
-                  </div>
-                  <button class="profile-logout" @click="logout">
-                    <LogOut :size="17" /> 退出当前账号
-                  </button>
+            <div class="profile-page">
+              <div class="profile-intro">
+                <div>
+                  <span class="section-index">我的工作空间</span>
+                  <h1>个人中心</h1>
+                  <p>账号资料与求职进度</p>
                 </div>
-                <section class="profile-identity">
-                  <div class="identity-avatar">
-                    {{ authUser.name.slice(0, 1) }}
-                  </div>
-                  <div class="identity-copy">
-                    <span>我的账号</span>
-                    <h2>{{ authUser.name }}</h2>
-                    <p>{{ authUser.email }}</p>
-                  </div>
-                  <span class="identity-joined"
-                    >加入于 {{ dateLabel(authUser.created_at) }}</span
-                  >
-                </section>
+                <button class="profile-logout" @click="logout">
+                  <LogOut :size="17" /> 退出当前账号
+                </button>
+              </div>
+              <section class="profile-identity">
+                <div class="identity-avatar">
+                  {{ authUser.name.slice(0, 1) }}
+                </div>
+                <div class="identity-copy">
+                  <span>我的账号</span>
+                  <h2>{{ authUser.name }}</h2>
+                  <p>{{ authUser.email }}</p>
+                </div>
+                <span class="identity-joined"
+                  >加入于 {{ dateLabel(authUser.created_at) }}</span
+                >
+              </section>
+              <div class="profile-overview-grid">
                 <section class="profile-progress">
                   <div class="work-section-head">
                     <div>
@@ -1283,9 +1283,7 @@ function navTo(id) {
                     </div>
                   </div>
                 </section>
-              </div>
-              <aside class="profile-side">
-                <section class="profile-side-block">
+                <section class="profile-side-block profile-stats-card">
                   <span class="section-index">统计</span>
                   <h2>求职概况</h2>
                   <div class="side-metric">
@@ -1298,7 +1296,7 @@ function navTo(id) {
                     <span>录用结果</span><strong>{{ offerCount }}</strong>
                   </div>
                 </section>
-                <section class="profile-side-block">
+                <section class="profile-side-block profile-next-card">
                   <span class="section-index">待办</span>
                   <h2>接下来</h2>
                   <div v-if="upcoming.length" class="side-next">
@@ -1331,38 +1329,39 @@ function navTo(id) {
                     </button>
                   </div>
                 </section>
-              </aside>
-            </div>
-            <section class="profile-recent profile-recent-wide">
-              <div class="work-section-head">
-                <div>
-                  <span class="section-index">最近记录</span>
-                  <h2>关注中的机会</h2>
+              </div>
+              <section class="profile-recent profile-recent-wide">
+                <div class="work-section-head">
+                  <div>
+                    <span class="section-index">最近记录</span>
+                    <h2>关注中的机会</h2>
+                  </div>
+                  <button class="section-action" @click="navTo('applications')">
+                    查看全部 <ChevronRight :size="16" />
+                  </button>
                 </div>
-                <button class="section-action" @click="navTo('applications')">
-                  查看全部 <ChevronRight :size="16" />
-                </button>
-              </div>
-              <div v-if="recentApps.length" class="work-list">
-                <button
-                  v-for="item in recentApps.slice(0, 3)"
-                  :key="item.id"
-                  class="work-row"
-                  @click="openApp(item)"
-                >
-                  <span class="work-monogram">{{
-                    initials(item.company)
-                  }}</span><span class="work-row-main"
-                    ><strong>{{ item.role }}</strong
-                    ><small>{{ item.company }}</small></span
-                  ><span class="status-pill" :class="statusTone[item.status]">{{
-                    item.status
-                  }}</span
-                  ><ChevronRight :size="17" class="work-chevron" />
-                </button>
-              </div>
-              <p v-else class="profile-empty">尚未添加岗位记录。</p>
-            </section>
+                <div v-if="recentApps.length" class="work-list">
+                  <button
+                    v-for="item in recentApps.slice(0, 3)"
+                    :key="item.id"
+                    class="work-row"
+                    @click="openApp(item)"
+                  >
+                    <span class="work-monogram">{{
+                      initials(item.company)
+                    }}</span><span class="work-row-main"
+                      ><strong>{{ item.role }}</strong
+                      ><small>{{ item.company }}</small></span
+                    ><span
+                      class="status-pill"
+                      :class="statusTone[item.status]"
+                      >{{ item.status }}</span
+                    ><ChevronRight :size="17" class="work-chevron" />
+                  </button>
+                </div>
+                <p v-else class="profile-empty">尚未添加岗位记录。</p>
+              </section>
+            </div>
           </section>
         </template>
       </main>
