@@ -996,17 +996,32 @@ function navTo(id) {
                     <p>复盘会保存到这条面试记录中</p>
                   </div>
                 </div>
-                <div class="select-wrap">
-                  <select v-model="selectedInterviewId">
-                    <option
-                      v-for="item in interviews"
-                      :key="item.id"
-                      :value="item.id"
-                    >
-                      {{ item.company }} · {{ item.round }} ·
-                      {{ dateLabel(item.scheduled_at) }}
-                    </option></select
-                  ><ChevronDown :size="17" />
+                <div class="review-controls">
+                  <div class="select-wrap">
+                    <select v-model="selectedInterviewId">
+                      <option
+                        v-for="item in interviews"
+                        :key="item.id"
+                        :value="item.id"
+                      >
+                        {{ item.company }} · {{ item.round }} ·
+                        {{ dateLabel(item.scheduled_at) }}
+                      </option></select
+                    ><ChevronDown :size="17" />
+                  </div>
+                  <button
+                    class="primary-button review-generate"
+                    :disabled="generating"
+                    @click="generateReview"
+                  >
+                    <Sparkles :size="18" />{{
+                      generating
+                        ? "正在整理复盘…"
+                        : chosenInterview?.review
+                          ? "重新生成复盘"
+                          : "生成面试复盘"
+                    }}
+                  </button>
                 </div>
                 <div v-if="chosenInterview" class="review-source">
                   <div class="source-heading">
@@ -1030,19 +1045,6 @@ function navTo(id) {
                     <p>{{ chosenInterview.notes || "还没有补充笔记" }}</p>
                   </div>
                 </div>
-                <button
-                  class="primary-button review-generate"
-                  :disabled="generating"
-                  @click="generateReview"
-                >
-                  <Sparkles :size="18" />{{
-                    generating
-                      ? "正在整理复盘…"
-                      : chosenInterview?.review
-                        ? "重新生成复盘"
-                        : "生成面试复盘"
-                  }}
-                </button>
                 <p class="review-hint">
                   {{
                     aiConfigured
