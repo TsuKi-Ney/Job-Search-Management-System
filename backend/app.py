@@ -425,7 +425,7 @@ async def ai_review(interview: dict[str, Any]) -> dict[str, Any]:
                 "https://api.deepseek.com/chat/completions",
                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
                 json={"model": os.getenv("DEEPSEEK_MODEL", "deepseek-flash"), "messages": messages,
-                      "response_format": {"type": "json_object"}, "max_tokens": 1200},
+                      "response_format": {"type": "json_object"}, "max_tokens": 2600},
             )
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
