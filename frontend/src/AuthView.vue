@@ -85,7 +85,7 @@ function switchMode() {
         <div class="auth-card-mark">
           <img src="/bluepath-logo.png" alt="" />
         </div>
-        <div class="auth-kicker">WELCOME TO LANTOO</div>
+        <div class="auth-kicker">WELCOME TO BLUEPATH</div>
         <h2>{{ mode === "login" ? "欢迎回来" : "创建你的求职空间" }}</h2>
         <p>
           {{
