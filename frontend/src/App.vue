@@ -1032,17 +1032,36 @@ function navTo(id) {
                   </div>
                   <div class="source-block">
                     <span>面试问题</span>
-                    <p>
-                      {{ chosenInterview.questions || "还没有记录面试问题" }}
-                    </p>
+                    <textarea
+                      :key="`${chosenInterview.id}-questions`"
+                      :value="chosenInterview.questions || '还没有记录面试问题'"
+                      aria-label="面试问题"
+                      title="拖动右下角调整高度"
+                      rows="7"
+                      readonly
+                    ></textarea>
                   </div>
                   <div class="source-block">
                     <span>我的回答</span>
-                    <p>{{ chosenInterview.answers || "还没有记录回答思路" }}</p>
+                    <textarea
+                      :key="`${chosenInterview.id}-answers`"
+                      :value="chosenInterview.answers || '还没有记录回答思路'"
+                      aria-label="我的回答"
+                      title="拖动右下角调整高度"
+                      rows="7"
+                      readonly
+                    ></textarea>
                   </div>
                   <div class="source-block">
                     <span>补充笔记</span>
-                    <p>{{ chosenInterview.notes || "还没有补充笔记" }}</p>
+                    <textarea
+                      :key="`${chosenInterview.id}-notes`"
+                      :value="chosenInterview.notes || '还没有补充笔记'"
+                      aria-label="补充笔记"
+                      title="拖动右下角调整高度"
+                      rows="7"
+                      readonly
+                    ></textarea>
                   </div>
                 </div>
                 <p class="review-hint">
