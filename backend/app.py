@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -292,9 +292,17 @@ def require_row(conn: sqlite3.Connection, table: str, item_id: int, user_id: int
     return row
 
 
+def deepseek_key() -> str:
+    # An explicit environment value takes precedence; local .env changes can be picked up
+    # without restarting the development server.
+    if "DEEPSEEK_API_KEY" in os.environ:
+        return os.environ["DEEPSEEK_API_KEY"].strip()
+    return str(dotenv_values(ROOT / ".env").get("DEEPSEEK_API_KEY") or "").strip()
+
+
 @app.get("/api/health")
 def health():
-    return {"ok": True, "ai_configured": bool(os.getenv("DEEPSEEK_API_KEY"))}
+    return {"ok": True, "ai_configured": bool(deepseek_key())}
 
 
 @app.get("/api/applications")
@@ -398,7 +406,7 @@ def local_review(interview: dict[str, Any]) -> dict[str, Any]:
 
 
 async def ai_review(interview: dict[str, Any]) -> dict[str, Any]:
-    key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+    key = deepseek_key()
     if not key:
         return local_review(interview)
     context = {
